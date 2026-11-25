@@ -215,8 +215,8 @@ describe("runSpaSmokeAndAlert", () => {
     vi.spyOn(global, "fetch").mockImplementation(async (input) => {
       call++;
       const url = String(input);
-      // 3 page HTML fetches + 3 asset fetches = 6 per pass
-      const failingFirstPass = call <= 6;
+      // 1 page HTML fetch (/login) + 1 asset fetch = 2 per pass (only /login since the docstoc move, 25.11.2026)
+      const failingFirstPass = call <= 2;
       if (url.endsWith(".js")) {
         return failingFirstPass
           ? new Response(HTML_OK, { status: 200, headers: { "Content-Type": "text/html" } })

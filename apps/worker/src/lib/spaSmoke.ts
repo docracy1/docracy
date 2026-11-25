@@ -48,7 +48,9 @@ interface AlertState {
  *  invocation. */
 const PENDING_MAX_AGE_MS = 90 * 60 * 1000;
 
-const CRITICAL_PATHS = ["/", "/login", "/prepare"] as const;
+// "/" and "/prepare" answer 301 to docstoc.io since the move of 25.11.2026 (apps/web/functions/_docstocMove.ts);
+// the app page that stays is /login.
+const CRITICAL_PATHS = ["/login"] as const;
 
 function origin(env: Env): string {
   return (env.PUBLIC_APP_URL || "https://docracy.io").replace(/\/$/, "");

@@ -57,42 +57,32 @@ function makeContext(url, { redirects = {}, files = {} } = {}) {
 
 const LEAF_HTML = `<!doctype html><html><head><title>Pricing</title></head><body><div id="root"><h1>Pricing</h1></div><script type="module" src="/assets/index-abc123.js"></script></body></html>`;
 
-// A `_redirects` source has no prerendered HTML of its own — the 301 must be let through instead
-// of being replaced by the unknown-URL 404 (this is how /templates, /1099 and every A-vs-B twin
-// came back as 404 in Search Console).
-{
-  const { context } = makeContext("https://docracy.io/templates", { redirects: { "/templates": "/free-templates" } });
+// docracy.io moved to docstoc.io (owner 25.11.2026, functions/_docstocMove.ts): marketing pages answer one 301 to
+// docstoc, the same template where docstoc has it, otherwise the matching hub or the home page.
+for (const [path, target] of [
+  ["/", "https://docstoc.io/"],
+  ["/templates", "https://docstoc.io/"],
+  ["/pricing", "https://docstoc.io/"],
+  ["/docusign-alternative", "https://docstoc.io/"],
+  ["/free-templates/mutual-nda", "https://docstoc.io/document-templates/mutual-nda-template"],
+  ["/free-templates/no-such-template", "https://docstoc.io/document-templates/"],
+  ["/blog/anything", "https://docstoc.io/blog/"],
+  ["/es/crear-firma-digital", "https://docstoc.io/es/"],
+  ["/esign-ueta", "https://docstoc.io/"],
+  ["/this-does-not-exist", "https://docstoc.io/"],
+]) {
+  const { context, nextCalls } = makeContext(`https://docracy.io${path}`);
   const res = await onRequest(context);
-  assert.equal(res.status, 301);
-  assert.equal(res.headers.get("location"), "https://docracy.io/free-templates");
-}
-{
-  const { context } = makeContext("https://docracy.io/eversign-vs-docusign", {
-    redirects: { "/eversign-vs-docusign": "/docusign-vs-eversign" },
-  });
-  const res = await onRequest(context);
-  assert.equal(res.status, 301);
-  assert.equal(res.headers.get("location"), "https://docracy.io/docusign-vs-eversign");
-}
-
-// A genuinely unknown URL still gets a real 404 with noindex — never the homepage as a 200.
-{
-  const { context } = makeContext("https://docracy.io/this-does-not-exist");
-  const res = await onRequest(context);
-  assert.equal(res.status, 404);
-  assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
-  const body = await res.text();
-  assert.ok(body.includes("Page not found | Docracy"));
-  assert.ok(!body.includes("Stop chasing the invoice"));
+  assert.equal(res.status, 301, path);
+  assert.equal(res.headers.get("location"), target, path);
+  assert.equal(nextCalls.length, 0, path);
 }
 
-// A prerendered page is served untouched through context.next().
-{
-  const { context, nextCalls } = makeContext("https://docracy.io/pricing", { files: { "/pricing.html": LEAF_HTML } });
+// The running app stays: signing and status links, files and the API are not redirected.
+for (const path of ["/sign/abc", "/signed/abc", "/status/abc", "/verify", "/privacy", "/assets/index-abc123.js", "/sitemap.xml"]) {
+  const { context } = makeContext(`https://docracy.io${path}`);
   const res = await onRequest(context);
-  assert.equal(res.status, 200);
-  assert.equal(nextCalls.length, 1);
-  assert.ok((await res.text()).includes("<h1>Pricing</h1>"));
+  assert.notEqual(res.status, 301, path);
 }
 
 // Client-only app routes keep the emptied, noindex SPA shell (status 200) — no redirect probe.

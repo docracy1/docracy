@@ -52,6 +52,14 @@ import type { Env } from "@docracy/shared";
 import { isWiseSyncHour, runWiseSync } from "./lib/wiseSync";
 import { isDailySweepHour } from "./lib/cronSchedule";
 
+/**
+ * Off since 25.11.2026 (owner: docracy.io moves to docstoc.io, "die seite ist komplett umsonst und bringt nichts"):
+ * no more AI-drafted blog posts or templates (weekly publish, catch-up, legacy queue drain). Their pages would only
+ * redirect, and mass AI pages are what the Google core update of November 2026 demoted. Reminders and sweeps for
+ * documents already sent keep running.
+ */
+const AI_PUBLISHING = false;
+
 const app = new Hono<{ Bindings: Env }>();
 
 // credentials: true + an explicit echoed origin — session cookies need both; a wildcard origin
@@ -191,13 +199,15 @@ export default {
             runDuePinDeliverySweep(env).catch((err) => console.error("PIN delivery sweep failed:", err)),
           ]);
           // After smoke + email so this AI/PDF batch cannot starve the public Pages probes.
-          await runWeeklyTemplateCatchUpIfEmpty(env).catch((err) =>
-            console.error("Weekly template catch-up failed:", err)
-          );
+          if (AI_PUBLISHING) {
+            await runWeeklyTemplateCatchUpIfEmpty(env).catch((err) =>
+              console.error("Weekly template catch-up failed:", err)
+            );
           // Unattended continuation of whatever's left in template_topic_queue (the legacy-batch-2
           // redraft backlog) — up to HOURLY_LEGACY_DRAIN_BATCH per firing, hard-capped for the day
           // by the same KV budget the admin drain-template-queue route uses (adminDrainBudget.ts).
-          await runHourlyLegacyBatchDrain(env).catch((err) => console.error("Hourly legacy batch drain failed:", err));
+            await runHourlyLegacyBatchDrain(env).catch((err) => console.error("Hourly legacy batch drain failed:", err));
+          }
         })()
       );
       if (wiseSync) await runWiseSync(env).catch((err) => console.error("Wise sync failed:", err));
@@ -206,7 +216,7 @@ export default {
 
     // Daily path: the hourly trigger in the 08 UTC hour (never a Wise sync hour, see cronSchedule.test.ts),
     // and any unmatched cron string — keep previous behavior.
-    if (isWeeklyBlogMondayUtc(new Date()) || event.cron === BLOG_WEEKLY_CRON) {
+    if (AI_PUBLISHING && (isWeeklyBlogMondayUtc(new Date()) || event.cron === BLOG_WEEKLY_CRON)) {
       ctx.waitUntil(runWeeklyBlogPublish(env).catch((err) => console.error("Weekly blog publish failed:", err)));
       ctx.waitUntil(runCappedWeeklyTemplatePublish(env).catch((err) => console.error("Weekly template publish failed:", err)));
     }

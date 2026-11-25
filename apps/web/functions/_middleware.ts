@@ -17,6 +17,7 @@ import {
 import { legacyTemplateRedirectTarget } from "../src/lib/templateLegacyRedirects";
 import { canonicalPublicLocation, firstTouchSetCookieHeader, shortLinkCanonical } from "./_trackingParams";
 import { applySecurityHeaders, newNonce } from "./_securityHeaders";
+import { docstocTarget, staysOnDocracy } from "./_docstocMove";
 
 const WORKER_URL = "https://api.docracy.io";
 
@@ -182,6 +183,12 @@ export const onRequest: PagesFunction<{ ASSETS: Fetcher }> = async (context) => 
 
 const handle: PagesFunction<{ ASSETS: Fetcher }> = async (context) => {
   const url = new URL(context.request.url);
+
+  // docracy.io moved to docstoc.io (owner 25.11.2026, functions/_docstocMove.ts): one 301 hop for every marketing page;
+  // the running app (signing links, login, dashboard, API, files) stays until open documents have expired.
+  if ((context.request.method === "GET" || context.request.method === "HEAD") && !staysOnDocracy(url.pathname)) {
+    return new Response(null, { status: 301, headers: { Location: docstocTarget(url.pathname), "Cache-Control": "public, max-age=3600" } });
+  }
 
   // One hop: short links, www → apex, drop trailing slash, strip tracking params.
   // Short links MUST run first — otherwise /try?ref=try canonicalizes to /try and
