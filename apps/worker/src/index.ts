@@ -64,6 +64,14 @@ const app = new Hono<{ Bindings: Env }>();
 
 // credentials: true + an explicit echoed origin — session cookies need both; a wildcard origin
 // is browser-rejected once credentialed requests are involved.
+/**
+ * docracy is discontinued (owner 1.12.2026: "Schnittstelle und Jobs abschalten"; the site redirects to docstoc.io since
+ * 25.11. and fully since 1.12.). Every request answers 410 (API paths, JSON) or 301 to docstoc.io; no sweep, mail or
+ * reminder runs any more. The one exception is the owner's Wise cash-flow dashboard, which has no cron of its own and is
+ * synced from this trigger every 6 hours. Data in KV, R2 and D1 stays untouched. false brings the old service back.
+ */
+export const DOCRACY_OFF = true;
+
 app.use(
   "/api/*",
   cors({
@@ -94,6 +102,17 @@ app.use("*", async (c, next) => {
       h.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
     }
   }
+});
+
+// docracy is discontinued (DOCRACY_OFF below): every request except robots.txt answers 410 (API, JSON) or 301 to
+// docstoc.io, after the security headers above are set.
+app.use("*", async (c, next) => {
+  if (!DOCRACY_OFF || c.req.path === "/robots.txt") return next();
+  const url = new URL(c.req.url);
+  if (c.req.path.startsWith("/api") || url.hostname.startsWith("api.")) {
+    return c.json({ error: "gone", message: "docracy has been discontinued.", see: "https://docstoc.io/" }, 410);
+  }
+  return c.redirect("https://docstoc.io/", 301);
 });
 
 // An unset TOKEN_SECRET would otherwise silently become the string "undefined" wherever it's
@@ -166,11 +185,17 @@ app.route("/api/webhooks/whatsapp", whatsappWebhook);
 // observed right at the hour mark). Must exactly match the hourly entry in wrangler.toml's crons.
 const HOURLY_CRON = "7 * * * *";
 
+
 export default {
   fetch: app.fetch,
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     if (!env.TOKEN_SECRET) {
       console.error("Skipping scheduled sweeps: TOKEN_SECRET is not set");
+      return;
+    }
+    if (DOCRACY_OFF) {
+      // Only the owner's Wise dashboard sync, at its hours (see the comment on DOCRACY_OFF).
+      if (event.cron === HOURLY_CRON && isWiseSyncHour(event.scheduledTime)) await runWiseSync(env).catch((err) => console.error("Wise sync failed:", err));
       return;
     }
 

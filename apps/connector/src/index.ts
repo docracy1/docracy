@@ -14,8 +14,14 @@ function withSecurityHeaders(response: Response): Response {
   return out;
 }
 
+/** docracy is discontinued (owner 1.12.2026): the MCP connector answers 410 for every request except robots.txt. */
+export const DOCRACY_OFF = true;
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (DOCRACY_OFF && new URL(request.url).pathname !== "/robots.txt") {
+      return withSecurityHeaders(new Response(JSON.stringify({ error: "gone", message: "docracy has been discontinued.", see: "https://docstoc.io/" }), { status: 410, headers: { "content-type": "application/json; charset=utf-8" } }));
+    }
     return withSecurityHeaders(await handle(request, env, ctx));
   },
 };

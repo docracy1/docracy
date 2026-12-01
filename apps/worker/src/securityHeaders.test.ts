@@ -22,10 +22,10 @@ describe("security headers on API responses", () => {
     expect(body.trim().endsWith("Disallow: /")).toBe(true);
   });
 
-  it("keeps protected routes closed and still sets the headers on a 401", async () => {
+  it("answers 410 since docracy is discontinued (1.12.2026) and still sets the headers", async () => {
     const { env } = makeMockEnv();
     const res = await worker.fetch(new Request("https://api.docracy.io/api/account/templates"), env, MOCK_CTX);
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(410);
     expect(res.headers.get("X-Frame-Options")).toBe("DENY");
     expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   });
