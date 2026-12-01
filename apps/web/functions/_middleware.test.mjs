@@ -78,22 +78,17 @@ for (const [path, target] of [
   assert.equal(nextCalls.length, 0, path);
 }
 
-// The running app stays: signing and status links, files and the API are not redirected.
-for (const path of ["/sign/abc", "/signed/abc", "/status/abc", "/verify", "/privacy", "/assets/index-abc123.js", "/sitemap.xml"]) {
+// Since 1.12.2026 the app redirects too; only robots.txt and sitemap.xml stay.
+for (const [path, target] of [["/sign/abc", "https://docstoc.io/"], ["/login", "https://docstoc.io/"], ["/dashboard", "https://docstoc.io/"], ["/assets/index-abc123.js", "https://docstoc.io/"]]) {
+  const { context } = makeContext(`https://docracy.io${path}`);
+  const res = await onRequest(context);
+  assert.equal(res.status, 301, path);
+  assert.equal(res.headers.get("location"), target, path);
+}
+for (const path of ["/robots.txt", "/sitemap.xml"]) {
   const { context } = makeContext(`https://docracy.io${path}`);
   const res = await onRequest(context);
   assert.notEqual(res.status, 301, path);
-}
-
-// Client-only app routes keep the emptied, noindex SPA shell (status 200) — no redirect probe.
-{
-  const { context } = makeContext("https://docracy.io/dashboard");
-  const res = await onRequest(context);
-  assert.equal(res.status, 200);
-  assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
-  const body = await res.text();
-  assert.ok(!body.includes("Stop chasing the invoice"));
-  assert.ok(body.includes('type="module"'));
 }
 
 fs.rmSync(out, { force: true });

@@ -3,48 +3,23 @@
 // docstoc.io counterpart: the same template where docstoc has it (_docstocMap.json, built from the Search Console and
 // sitemap comparison of 25.11.2026), otherwise the matching docstoc hub, otherwise the docstoc home page.
 //
-// Still served on docracy.io during the wind-down: signing and status links of documents already sent (they expire
-// after 9 days), login, dashboard, admin, team invites, the verification page, the token pages (income proof, 1099,
-// constancia) and the legal pages, plus every file and /api route. New documents can no longer be started from the site
-// (/prepare, /try and the landing pages redirect).
+// Until 1.12.2026 the running app (signing links, login, dashboard, API) stayed for documents already sent; since then
+// everything redirects (see staysOnDocracy).
 import MAP from "./_docstocMap.json";
 
 const DOCSTOC = "https://docstoc.io";
 const map = MAP as Record<string, string>;
 
-const KEEP_EXACT = new Set([
-  "/login",
-  "/dashboard",
-  "/prepare/sent",
-  "/verify",
-  "/es/verificar",
-  "/privacy",
-  "/terms",
-  "/imprint",
-  "/dpa",
-  "/trust",
-]);
-const KEEP_PREFIX = [
-  "/api/",
-  "/sign/",
-  "/signed/",
-  "/status/",
-  "/embed/",
-  "/auth/",
-  "/admin/",
-  "/team/",
-  "/income-proof/",
-  "/es/constancia/",
-  "/es/firmado/",
-  "/1099-season/",
-  "/es/temporada-1099/",
-];
+/**
+ * Since 1.12.2026 (owner: "docracy app --> sollte schon umgeleitet auf docstoc sein") the app is off as well: every
+ * path answers 301 to docstoc.io, signing, status and login links included. Only robots.txt and sitemap.xml stay, so
+ * search engines keep finding the old addresses and follow their redirects.
+ */
+const KEEP_EXACT = new Set(["/robots.txt", "/sitemap.xml"]);
 
-/** Whether a path still belongs to the running app on docracy.io. */
+/** Whether a path is still served on docracy.io. */
 export function staysOnDocracy(pathname: string): boolean {
-  if (/\.[a-z0-9]+$/i.test(pathname)) return true; // files: scripts, styles, PDFs, sitemaps, robots.txt
-  if (KEEP_EXACT.has(pathname)) return true;
-  return KEEP_PREFIX.some((p) => pathname.startsWith(p));
+  return KEEP_EXACT.has(pathname);
 }
 
 /** The docstoc.io address for a docracy.io marketing path. */
